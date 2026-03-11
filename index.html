@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Memory Game</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+body{
+margin:0;
+font-family:'Orbitron',sans-serif;
+background:linear-gradient(135deg,#010b1f,#02142e,#010b1f);
+color:white;
+overflow:hidden;
+}
+
+h1{
+font-size:42px;
+letter-spacing:3px;
+text-shadow:0 0 15px #00bfff;
+margin-bottom:5px;
+}
+
+#scorePanel{
+position:absolute;
+top:20px;
+right:30px;
+text-align:right;
+font-size:18px;
+}
+
+#language{
+position:absolute;
+top:20px;
+left:20px;
+display:flex;
+gap:10px;
+}
+
+.langBtn{
+background:#0c2c5a;
+padding:6px 12px;
+border-radius:6px;
+cursor:pointer;
+transition:0.2s;
+}
+
+.langBtn:hover{ transform:scale(1.1); }
+
+#back{
+position:absolute;
+top:20px;
+left:20px;
+font-size:28px;
+cursor:pointer;
+display:none;
+transition:0.2s;
+}
+
+#back:hover{ transform:scale(1.2); }
+
+#game{
+display:none;
+flex-direction:column;
+align-items:center;
+justify-content:center;
+height:100vh;
+}
+
+#nivel{ font-size:20px; margin-bottom:20px; }
+
+#timer{
+font-size:18px;
+margin-bottom:10px;
+color:#00d9ff;
+}
+
+#tablero{
+width:340px;
+height:340px;
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:15px;
+}
+
+.boton{
+border-radius:20px;
+cursor:pointer;
+opacity:0.85;
+transition:0.2s;
+box-shadow:0 0 15px rgba(0,0,0,0.8);
+}
+
+.boton:active{ transform:scale(0.95); }
+
+.activo{
+opacity:1;
+filter:brightness(2);
+box-shadow:0 0 30px white;
+}
+
+#verde{background:#00ff9c;}
+#rojo{background:#ff3b3b;}
+#amarillo{background:#ffd500;}
+#azul{background:#2f8cff;}
+#naranja{background:#ff7b00;}
+#morado{background:#a020f0;}
+
+button{
+padding:12px 25px;
+font-size:18px;
+border:none;
+border-radius:10px;
+background:#00bfff;
+color:white;
+cursor:pointer;
+font-family:'Orbitron';
+margin-top:15px;
+}
+
+#retry{ display:none; }
+
+#menu{
+position:absolute;
+left:40px;
+top:60%;
+transform:translateY(-50%);
+display:flex;
+flex-direction:column;
+gap:20px;
+}
+
+.menuBtn{
+width:230px;
+padding:15px;
+font-size:18px;
+background:#0c2c5a;
+border-radius:10px;
+cursor:pointer;
+transition:0.25s;
+box-shadow:0 0 10px #000;
+}
+
+.menuBtn:hover{
+transform:scale(1.1);
+background:#114a96;
+}
+
+#ranking{
+display:none;
+text-align:center;
+margin-top:120px;
+}
+
+table{
+margin:auto;
+border-collapse:collapse;
+width:420px;
+background:#071c3d;
+}
+
+th,td{
+padding:12px;
+border-bottom:1px solid #0f3a75;
+}
+
+th{ background:#0c2c5a; }
+</style>
+</head>
+
+<body>
+
+<div id="language">
+<div class="langBtn" onclick="setLang('en')">EN</div>
+<div class="langBtn" onclick="setLang('pt')">PT</div>
+</div>
+
+<div id="back" onclick="volverMenu()">⬅</div>
+
+<div id="menu">
+<div class="menuBtn" id="normalBtn" onclick="modoNormal()">Normal Mode</div>
+<div class="menuBtn" id="hardBtn" onclick="modo6()">6 Button Mode</div>
+<div class="menuBtn" onclick="abrirRanking()">Leaderboard</div>
+</div>
+
+<div id="ranking">
+<h1>Leaderboard</h1>
+<table>
+<tr>
+<th>Player</th>
+<th>Best Score</th>
+<th>Speed</th>
+</tr>
+<tr>
+<td>You</td>
+<td id="rankScore">0</td>
+<td id="rankSpeed">1x</td>
+</tr>
+</table>
+</div>
+
+<div id="scorePanel">
+<div id="scoreText">Score: <span id="score">0</span></div>
+<div id="bestText">Best: <span id="best">0</span></div>
+</div>
+
+<div id="game">
+<h1 id="titulo">Memory Game</h1>
+<div id="nivel">Level 1</div>
+<div id="timer">5</div>
+<div id="tablero"></div>
+<button id="retry">Retry</button>
+</div>
+
+<script>
+let lang="en"
+
+const textos={
+en:{normal:"Normal Mode",hard:"6 Button Mode",retry:"Retry",level:"Level",score:"Score",best:"Best"},
+pt:{normal:"Modo Normal",hard:"Modo 6 Botões",retry:"Tentar Novamente",level:"Nível",score:"Pontuação",best:"Recorde"}
+}
+
+function setLang(l){
+lang=l
+document.getElementById("normalBtn").innerText=textos[l].normal
+document.getElementById("hardBtn").innerText=textos[l].hard
+document.getElementById("retry").innerText=textos[l].retry
+document.getElementById("scoreText").childNodes[0].nodeValue=textos[l].score+": "
+document.getElementById("bestText").childNodes[0].nodeValue=textos[l].best+": "
+}
+
+let colores=[]
+let secuencia=[]
+let jugador=[]
+let nivel=1
+let bloqueado=false
+let score=0
+let bestScore=localStorage.getItem("bestScore")||0
+let velocidad=1
+let tiempo=5
+let intervalo
+
+document.getElementById("best").innerText=bestScore
+
+let audioCtx=new(window.AudioContext||window.webkitAudioContext)()
+
+function sonido(freq){
+let osc=audioCtx.createOscillator()
+let gain=audioCtx.createGain()
+osc.type="square"
+osc.frequency.value=freq
+gain.gain.value=0.05
+osc.connect(gain)
+gain.connect(audioCtx.destination)
+osc.start()
+setTimeout(()=>osc.stop(),150)
+}
+
+const sonidos={
+verde:220, rojo:260, amarillo:320, azul:390, naranja:460, morado:520
+}
+
+function crearBotones(lista){
+let tablero=document.getElementById("tablero")
+tablero.innerHTML=""
+lista.forEach(color=>{
+let div=document.createElement("div")
+div.className="boton"
+div.id=color
+div.onclick=()=>clickJugador(color)
+tablero.appendChild(div)
+})
+}
+
+function modoNormal(){
+colores=["verde","rojo","amarillo","azul"]
+iniciar()
+}
+
+function modo6(){
+colores=["verde","rojo","amarillo","azul","naranja","morado"]
+iniciar()
+}
+
+function iniciar(){
+document.getElementById("menu").style.display="none"
+document.getElementById("language").style.display="none"
+document.getElementById("game").style.display="flex"
+document.getElementById("back").style.display="block"
+crearBotones(colores)
+reiniciar()
+}
+
+function abrirRanking(){
+document.getElementById("menu").style.display="none"
+document.getElementById("ranking").style.display="block"
+document.getElementById("back").style.display="block"
+document.getElementById("rankScore").innerText=bestScore
+document.getElementById("rankSpeed").innerText=velocidad+"x"
+}
+
+function volverMenu(){
+document.getElementById("ranking").style.display="none"
+document.getElementById("game").style.display="none"
+document.getElementById("menu").style.display="flex"
+document.getElementById("language").style.display="flex"
+document.getElementById("back").style.display="none"
+}
+
+function iluminar(color){
+let b=document.getElementById(color)
+b.classList.add("activo")
+sonido(sonidos[color])
+setTimeout(()=>{b.classList.remove("activo")},350)
+}
+
+function siguienteNivel(){
+document.getElementById("nivel").innerText=textos[lang].level+" "+nivel
+jugador=[]
+let color=colores[Math.floor(Math.random()*colores.length)]
+secuencia.push(color)
+mostrarSecuencia()
+}
+
+function mostrarSecuencia(){
+bloqueado=true
+secuencia.forEach((color,i)=>{
+setTimeout(()=>{iluminar(color)},650*(i+1))
+})
+setTimeout(()=>{
+bloqueado=false
+iniciarTimer()
+},650*(secuencia.length+1))
+}
+
+function iniciarTimer(){
+clearInterval(intervalo)
+tiempo=5
+document.getElementById("timer").innerText=tiempo
+intervalo=setInterval(()=>{
+tiempo--
+document.getElementById("timer").innerText=tiempo
+if(tiempo<=0){
+clearInterval(intervalo)
+gameOver()
+}
+},1000)
+}
+
+function clickJugador(color){
+if(bloqueado)return
+iluminar(color)
+jugador.push(color)
+let i=jugador.length-1
+if(jugador[i]!==secuencia[i]){
+gameOver()
+return
+}
+if(jugador.length===secuencia.length){
+clearInterval(intervalo)
+score++
+document.getElementById("score").innerText=score
+velocidad=velocidad*2
+nivel++
+setTimeout(()=>{siguienteNivel()},800)
+}
+}
+
+function gameOver(){
+bloqueado=true
+clearInterval(intervalo)
+if(score>bestScore){
+bestScore=score
+localStorage.setItem("bestScore",bestScore)
+document.getElementById("best").innerText=bestScore
+}
+document.getElementById("retry").style.display="inline-block"
+}
+
+function reiniciar(){
+secuencia=[]
+jugador=[]
+nivel=1
+score=0
+velocidad=1
+document.getElementById("score").innerText=0
+document.getElementById("nivel").innerText=textos[lang].level+" 1"
+document.getElementById("retry").style.display="none"
+siguienteNivel()
+}
+
+document.getElementById("retry").onclick=reiniciar
+setLang("en")
+</script>
+
+</body>
+</html>
